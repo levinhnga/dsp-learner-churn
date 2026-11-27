@@ -1,0 +1,12 @@
+pandas
+scikit-learn
+pydantic
+pytest
+flake8
+httpx
+fastapi
+uvicorn
+sqlalchemy
+great_expectations
+joblib
+requests

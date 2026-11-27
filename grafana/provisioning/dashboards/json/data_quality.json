@@ -1,0 +1,126 @@
+{
+  "uid": "dsp-data-quality",
+  "title": "Ingested data quality",
+  "tags": ["dsp", "data-quality"],
+  "timezone": "browser",
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Invalid row percentage",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "datasource": {"type": "postgres", "uid": "dsp-postgres"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "orange", "value": 10},
+              {"color": "red", "value": 50}
+            ]
+          },
+          "custom": {"thresholdsStyle": {"mode": "line+area"}}
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT ingested_at AS time, invalid_ratio * 100 AS invalid_pct FROM ingestion_runs WHERE $__timeFilter(ingested_at) ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Criticality per ingestion",
+      "description": "0 none, 1 low, 2 medium, 3 high",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "postgres", "uid": "dsp-postgres"},
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 3,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "yellow", "value": 1},
+              {"color": "orange", "value": 2},
+              {"color": "red", "value": 3}
+            ]
+          },
+          "custom": {"drawStyle": "points", "thresholdsStyle": {"mode": "line+area"}}
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT ingested_at AS time, CASE criticality WHEN 'low' THEN 1 WHEN 'medium' THEN 2 WHEN 'high' THEN 3 ELSE 0 END AS criticality FROM ingestion_runs WHERE $__timeFilter(ingested_at) ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Errors by category",
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 8},
+      "datasource": {"type": "postgres", "uid": "dsp-postgres"},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {"drawStyle": "bars", "stacking": {"mode": "normal"}, "fillOpacity": 80},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "orange", "value": 1},
+              {"color": "red", "value": 5}
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT r.ingested_at AS time, COALESCE(SUM(c.error_count) FILTER (WHERE c.category = 'completeness'), 0) AS completeness, COALESCE(SUM(c.error_count) FILTER (WHERE c.category = 'validity'), 0) AS validity, COALESCE(SUM(c.error_count) FILTER (WHERE c.category = 'consistency'), 0) AS consistency, COALESCE(SUM(c.error_count) FILTER (WHERE c.category = 'schema'), 0) AS schema, COALESCE(SUM(c.error_count) FILTER (WHERE c.category = 'type'), 0) AS type FROM ingestion_runs r LEFT JOIN ingestion_error_counts c ON c.ingestion_id = r.id WHERE $__timeFilter(r.ingested_at) GROUP BY r.id, r.ingested_at ORDER BY r.ingested_at"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "barchart",
+      "title": "Most frequent error types",
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 8},
+      "datasource": {"type": "postgres", "uid": "dsp-postgres"},
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "orange", "value": 3},
+              {"color": "red", "value": 8}
+            ]
+          }
+        }
+      },
+      "options": {"orientation": "horizontal", "xTickLabelRotation": 0},
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT c.error_type, SUM(c.error_count) AS errors FROM ingestion_error_counts c JOIN ingestion_runs r ON r.id = c.ingestion_id WHERE $__timeFilter(r.ingested_at) GROUP BY c.error_type ORDER BY errors DESC"
+        }
+      ]
+    }
+  ]
+}

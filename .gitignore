@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+logs/
+data_docs/*
+!data_docs/.gitkeep
+gx/*
+!gx/.gitkeep
+data/raw_data/*
+data/good_data/*
+data/bad_data/*
+data/archived_data/*
+!data/**/.gitkeep
+mlflow-artifacts/
+.DS_Store

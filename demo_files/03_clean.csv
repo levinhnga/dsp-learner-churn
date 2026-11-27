@@ -1,0 +1,11 @@
+learner_id,age_at_enrollment,sem1_approved,sem2_approved,sem2_enrolled,admission_grade,sem1_grade,sem2_grade,gender,attendance,scholarship,tuition_up_to_date,debtor,displaced,Churn
+LRN-1707,18,0,0,0,139.7,0.0,0.0,Male,Daytime,No,Yes,No,No,Yes
+LRN-4408,18,6,6,6,131.7,12.833333333333334,13.285714285714286,Male,Daytime,No,Yes,No,Yes,No
+LRN-0631,25,7,7,8,120.0,12.042857142857144,12.042857142857144,Female,Daytime,Yes,Yes,No,No,No
+LRN-2974,20,4,3,5,116.5,11.6,12.333333333333334,Female,Daytime,No,Yes,No,Yes,No
+LRN-0094,39,3,0,6,115.5,12.666666666666666,0.0,Female,Daytime,No,Yes,No,No,Yes
+LRN-3500,27,0,0,6,140.0,0.0,0.0,Male,Daytime,No,Yes,No,No,No
+LRN-3504,21,6,4,6,130.0,11.714285714285714,11.75,Male,Daytime,Yes,Yes,No,No,No
+LRN-1493,20,4,2,6,110.0,10.75,10.5,Male,Daytime,No,Yes,No,Yes,Yes
+LRN-1499,28,5,6,6,150.0,12.0,12.333333333333334,Male,Daytime,No,Yes,No,No,No
+LRN-1914,18,3,0,6,113.2,10.666666666666666,0.0,Female,Evening,No,No,Yes,No,Yes

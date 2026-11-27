@@ -1,0 +1,132 @@
+{
+  "uid": "dsp-drift",
+  "title": "Drift and prediction monitoring",
+  "tags": ["dsp", "ml"],
+  "timezone": "browser",
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Admission grade drift (z-score versus training)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "datasource": {"type": "postgres", "uid": "dsp-postgres"},
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": null},
+              {"color": "orange", "value": -2},
+              {"color": "green", "value": -1},
+              {"color": "orange", "value": 1},
+              {"color": "red", "value": 2}
+            ]
+          },
+          "custom": {"thresholdsStyle": {"mode": "line+area"}}
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT date_bin('5 minutes', p.predicted_at, TIMESTAMPTZ '2001-01-01') AS time, (AVG(p.admission_grade) - MAX(b.mean_value)) / NULLIF(MAX(b.std_value), 0) AS admission_grade_z FROM predictions p CROSS JOIN (SELECT MAX(CASE WHEN stat_name = 'mean' THEN stat_value END) AS mean_value, MAX(CASE WHEN stat_name = 'std' THEN stat_value END) AS std_value FROM training_feature_stats WHERE is_baseline AND feature_name = 'admission_grade') b WHERE $__timeFilter(p.predicted_at) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Scholarship share gap versus training",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "postgres", "uid": "dsp-postgres"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "orange", "value": 0.1},
+              {"color": "red", "value": 0.25}
+            ]
+          },
+          "custom": {"thresholdsStyle": {"mode": "line+area"}}
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT date_bin('5 minutes', p.predicted_at, TIMESTAMPTZ '2001-01-01') AS time, ABS(AVG(CASE WHEN p.scholarship = 'Yes' THEN 1.0 ELSE 0.0 END) - MAX(b.stat_value)) AS share_gap, AVG(CASE WHEN p.scholarship = 'Yes' THEN 1.0 ELSE 0.0 END) AS serving_share, MAX(b.stat_value) AS training_share FROM predictions p LEFT JOIN training_feature_stats b ON b.is_baseline AND b.feature_name = 'scholarship' AND b.stat_name = 'proportion:Yes' WHERE $__timeFilter(p.predicted_at) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Predicted churn rate",
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 8},
+      "datasource": {"type": "postgres", "uid": "dsp-postgres"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": null},
+              {"color": "orange", "value": 0.05},
+              {"color": "green", "value": 0.15},
+              {"color": "orange", "value": 0.45},
+              {"color": "red", "value": 0.7}
+            ]
+          },
+          "custom": {"thresholdsStyle": {"mode": "line+area"}}
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT date_bin('5 minutes', predicted_at, TIMESTAMPTZ '2001-01-01') AS time, AVG(CASE WHEN churn_prediction = 'Yes' THEN 1.0 ELSE 0.0 END) AS churn_rate FROM predictions WHERE $__timeFilter(predicted_at) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Mean predicted churn probability",
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 8},
+      "datasource": {"type": "postgres", "uid": "dsp-postgres"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": null},
+              {"color": "orange", "value": 0.1},
+              {"color": "green", "value": 0.2},
+              {"color": "orange", "value": 0.6},
+              {"color": "red", "value": 0.85}
+            ]
+          },
+          "custom": {"thresholdsStyle": {"mode": "line+area"}}
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT date_bin('5 minutes', predicted_at, TIMESTAMPTZ '2001-01-01') AS time, AVG(churn_probability) AS mean_probability FROM predictions WHERE $__timeFilter(predicted_at) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    }
+  ]
+}

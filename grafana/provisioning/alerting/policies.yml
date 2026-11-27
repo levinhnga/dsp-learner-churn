@@ -1,0 +1,15 @@
+apiVersion: 1
+
+policies:
+  - orgId: 1
+    receiver: data-quality-teams
+    group_by:
+      - grafana_folder
+      - alertname
+    routes:
+      - receiver: data-quality-teams
+        matchers:
+          - team = data-quality
+      - receiver: ml-teams
+        matchers:
+          - team = ml

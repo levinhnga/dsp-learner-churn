@@ -1,0 +1,227 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: data-quality
+    folder: DSP
+    interval: 1m
+    rules:
+      - uid: dq-high-invalid
+        title: High share of invalid rows
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: dsp-postgres
+            model:
+              editorMode: code
+              format: table
+              rawSql: >
+                SELECT COALESCE(MAX(invalid_ratio), 0) AS value
+                FROM ingestion_runs
+                WHERE ingested_at > NOW() - INTERVAL '5 minutes'
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 0.5
+                    type: gt
+              refId: C
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: More than half of the rows in a recent ingestion are invalid.
+        labels:
+          team: data-quality
+        isPaused: false
+      - uid: dq-schema-error
+        title: Ingested file is missing a required column
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: dsp-postgres
+            model:
+              editorMode: code
+              format: table
+              rawSql: >
+                SELECT COALESCE(SUM(c.error_count), 0) AS value
+                FROM ingestion_error_counts c
+                JOIN ingestion_runs r ON r.id = c.ingestion_id
+                WHERE c.category = 'schema'
+                  AND r.ingested_at > NOW() - INTERVAL '5 minutes'
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+              refId: C
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: A recent file failed a schema expectation.
+        labels:
+          team: data-quality
+        isPaused: false
+  - orgId: 1
+    name: ml-monitoring
+    folder: DSP
+    interval: 1m
+    rules:
+      - uid: ml-grade-drift
+        title: Admission grade drifted from the training baseline
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: dsp-postgres
+            model:
+              editorMode: code
+              format: table
+              rawSql: >
+                SELECT COALESCE(MAX(ABS(p.avg_grade - b.mean_value)
+                  / NULLIF(b.std_value, 0)), 0) AS value
+                FROM (
+                  SELECT AVG(admission_grade) AS avg_grade
+                  FROM predictions
+                  WHERE predicted_at > NOW() - INTERVAL '15 minutes'
+                ) p
+                CROSS JOIN (
+                  SELECT
+                    MAX(CASE WHEN stat_name = 'mean' THEN stat_value END) AS mean_value,
+                    MAX(CASE WHEN stat_name = 'std' THEN stat_value END) AS std_value
+                  FROM training_feature_stats
+                  WHERE is_baseline AND feature_name = 'admission_grade'
+                ) b
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 2
+                    type: gt
+              refId: C
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: Serving admission grade is more than 2 standard deviations from training.
+        labels:
+          team: ml
+        isPaused: false
+      - uid: ml-constant-predictions
+        title: Model predictions are constant
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: dsp-postgres
+            model:
+              editorMode: code
+              format: table
+              rawSql: >
+                SELECT CASE
+                  WHEN COUNT(*) >= 5 AND (
+                    AVG(CASE WHEN churn_prediction = 'Yes' THEN 1.0 ELSE 0.0 END) IN (0, 1)
+                  ) THEN 1
+                  ELSE 0
+                END AS value
+                FROM predictions
+                WHERE predicted_at > NOW() - INTERVAL '15 minutes'
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 0.5
+                    type: gt
+              refId: C
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: Recent predictions are all the same class.
+        labels:
+          team: ml
+        isPaused: false
